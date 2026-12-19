@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6th Draft — EpochGate | GPU FinOps Engine</title>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Configure Tailwind to use class-based dark mode and Inter font
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth theme transitions */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Subtle architectural grid background inspired by Vercel/Linear */
+    .bg-grid-light {
+      background-image: linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+    .dark .bg-grid-light {
+      background-image: linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Modal entrance animation */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#FAFAFA] text-[#0F172A] dark:bg-[#09090B] dark:text-[#FAFAFA] antialiased selection:bg-blue-600 selection:text-white overflow-x-hidden">
+
+  <!-- Initialize theme immediately to prevent flash of wrong theme -->
+  <script>
+    (function () {
+      const saved = localStorage.getItem('sixth-draft-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+
+  <!-- Sticky Header Navigation -->
+  <header class="sticky top-0 z-40 w-full border-b border-slate-200/80 dark:border-zinc-800/80 bg-[#FAFAFA]/85 dark:bg-[#09090B]/85 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Brand / Logo -->
+      <a href="#" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-8 h-8 rounded-lg bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B] flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
+          <!-- Minimal Geometric Logo Mark -->
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+            <path d="M9 12h6"></path>
+            <path d="M12 9v6"></path>
+          </svg>
+        </div>
+        <span class="font-semibold tracking-tight text-base sm:text-lg text-[#0F172A] dark:text-white">6th Draft</span>
+      </a>
+
+      <!-- Center Nav Links (Desktop) -->
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600 dark:text-zinc-400">
+        <a href="#about" class="hover:text-[#0F172A] dark:hover:text-white transition-colors">About</a>
+        <a href="#epochgate" class="hover:text-[#0F172A] dark:hover:text-white transition-colors">EpochGate</a>
+      </nav>
+
+      <!-- Right Controls: Auth + Theme Toggle -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <!-- Active User Session Badge (Hidden until signed in) -->
+        <div id="session-badge" class="hidden items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span id="session-label">User</span>
+          <button onclick="logoutSession()" class="ml-1 text-emerald-800/70 dark:text-emerald-300/70 hover:text-emerald-900 dark:hover:text-white" title="Sign out">&times;</button>
+        </div>
+
+        <!-- Theme Toggle Button -->
+        <button id="theme-toggle" type="button" aria-label="Toggle dark mode" class="p-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors">
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <!-- Auth Buttons (Desktop) -->
+        <div class="hidden sm:flex items-center gap-2">
+          <button onclick="openModal('login')" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-700 dark:text-zinc-300 hover:bg-slate-200/60 dark:hover:bg-zinc-800/80 transition-colors">
+            Log in
+          </button>
+          <button onclick="openModal('signin')" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B] hover:bg-slate-800 dark:hover:bg-zinc-200 shadow-sm transition-colors">
+            Sign in
+          </button>
+          <button onclick="openModal('admin')" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 hover:border-blue-500 dark:hover:border-blue-500 transition-colors">
+            Admin
+          </button>
+        </div>
+
+        <!-- Mobile Menu Button -->
+        <button id="mobile-menu-btn" type="button" aria-label="Open menu" class="sm:hidden p-2 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Menu -->
+    <div id="mobile-menu" class="hidden sm:hidden border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111113] px-4 py-4 space-y-3">
+      <div class="flex flex-col space-y-2 pb-3 border-b border-slate-200 dark:border-zinc-800 text-sm font-medium text-slate-700 dark:text-zinc-300">
+        <a href="#about" onclick="closeMobileMenu()" class="py-1.5">About</a>
+        <a href="#epochgate" onclick="closeMobileMenu()" class="py-1.5">EpochGate</a>
+      </div>
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <button onclick="closeMobileMenu(); openModal('login')" class="py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200">Log in</button>
+        <button onclick="closeMobileMenu(); openModal('signin')" class="py-2 text-xs font-medium rounded-lg bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B]">Sign in</button>
+        <button onclick="closeMobileMenu(); openModal('admin')" class="py-2 text-xs font-medium rounded-lg border border-blue-500/40 text-blue-600 dark:text-blue-400">Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="relative overflow-hidden border-b border-slate-200/80 dark:border-zinc-800/80 bg-grid-light">
+      <!-- Subtle radial fade overlay -->
+      <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#FAFAFA]/40 to-[#FAFAFA] dark:via-[#09090B]/40 dark:to-[#09090B]"></div>
+
+      <div class="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-32 text-center">
+        <!-- Eyebrow Label -->
+        <p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400 mb-6">
+          <span>6th Draft</span>
+          <span class="w-1 h-1 rounded-full bg-slate-400 dark:bg-zinc-600"></span>
+          <span>Validation Phase</span>
+        </p>
+
+        <!-- Main Headline introducing EpochGate -->
+        <h1 class="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-[#0F172A] dark:text-white leading-[1.08]">
+          EpochGate
+        </h1>
+
+        <!-- Required "In Progress" status badge directly under EpochGate -->
+        <div class="mt-4 flex flex-col items-center gap-2">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+            </span>
+            In Progress
+          </span>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+            Currently in the Validation Phase
+          </p>
+        </div>
+
+        <!-- One-line Value Proposition -->
+        <p class="mt-7 max-w-2xl mx-auto text-base sm:text-lg text-slate-600 dark:text-zinc-400 leading-relaxed">
+          Precision GPU FinOps engine built to give AI engineering teams real-time visibility, cost-per-epoch attribution, and automated compute efficiency.
+        </p>
+
+        <!-- Primary CTA Buttons -->
+        <div class="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <a href="#epochgate" class="w-full sm:w-auto px-6 py-3 rounded-lg text-sm font-medium bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B] hover:bg-slate-800 dark:hover:bg-zinc-200 shadow-sm transition-all">
+            Explore EpochGate
+          </a>
+          <button onclick="openModal('signin')" class="w-full sm:w-auto px-6 py-3 rounded-lg text-sm font-medium border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all">
+            Request Early Access
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Section: GPU FinOps Engine -->
+    <section id="about" class="py-20 sm:py-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <p class="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400 mb-3">About</p>
+        <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#0F172A] dark:text-white">
+          GPU FinOps Engine
+        </h2>
+        <p class="mt-5 text-base sm:text-lg text-slate-600 dark:text-zinc-400 leading-relaxed">
+          6th Draft engineers financial observability specifically for modern AI infrastructure. Our GPU FinOps Engine bridges the gap between ML engineering velocity and cloud unit economics—helping teams monitor, attribute, and optimize GPU compute spend without slowing down training runs or inference workloads.
+        </p>
+      </div>
+
+      <!-- 3-Column Metrics / Pillars Strip -->
+      <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Pillar 1 -->
+        <div class="p-6 rounded-xl bg-white dark:bg-[#111113] border border-slate-200 dark:border-zinc-800 shadow-sm">
+          <div class="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+            <svg class="w-4.5 h-4.5 w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-[#0F172A] dark:text-white">Idle GPU Detection</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+            Continuously surface underutilized accelerators and stalled jobs before silent cluster waste compounds across billing cycles.
+          </p>
+        </div>
+
+        <!-- Pillar 2 -->
+        <div class="p-6 rounded-xl bg-white dark:bg-[#111113] border border-slate-200 dark:border-zinc-800 shadow-sm">
+          <div class="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-[#0F172A] dark:text-white">Cost-per-Epoch Attribution</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+            Map exact dollar costs to individual models, teams, experiments, and training epochs with zero manual spreadsheet reconciliation.
+          </p>
+        </div>
+
+        <!-- Pillar 3 -->
+        <div class="p-6 rounded-xl bg-white dark:bg-[#111113] border border-slate-200 dark:border-zinc-800 shadow-sm">
+          <div class="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-[#0F172A] dark:text-white">Automated Right-Sizing</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+            Receive actionable instance sizing and spot-to-reserved recommendations grounded in real workload telemetry.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product Card Section (EpochGate) -->
+    <section id="epochgate" class="py-12 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="rounded-2xl bg-white dark:bg-[#111113] border border-slate-200 dark:border-zinc-800 shadow-sm overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          
+          <!-- Left Column: Product Details -->
+          <div class="lg:col-span-7 p-8 sm:p-10 lg:p-12 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center gap-2.5 mb-5">
+                <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">
+                  Validation Phase
+                </span>
+                <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                  GPU FinOps Engine
+                </span>
+              </div>
+
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A] dark:text-white">
+                EpochGate — GPU FinOps Engine
+              </h2>
+
+              <!-- Status Pill directly under the product name -->
+              <div class="mt-3">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
+                  <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  </span>
+                  In Progress
+                </span>
+              </div>
+
+              <p class="mt-5 text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
+                EpochGate is 6th Draft’s flagship control plane currently being validated with design partners. Built for engineering leaders and AI infrastructure teams who require transparent GPU expenditure governance.
+              </p>
+
+              <!-- Key Feature Bullets -->
+              <ul class="mt-6 space-y-3 text-sm text-slate-700 dark:text-zinc-300">
+                <li class="flex items-start gap-3">
+                  <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span><strong>Real-time cluster telemetry:</strong> Track GPU utilization, memory pressure, and idle windows across nodes.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span><strong>FinOps budget guardrails:</strong> Automated thresholds and alerts before runaway training jobs breach budgets.</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span><strong>Multi-cloud GPU pricing intelligence:</strong> Normalize costs across cloud providers and dedicated bare-metal clusters.</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-slate-200 dark:border-zinc-800 flex flex-wrap items-center gap-3">
+              <button onclick="openModal('signin')" class="px-5 py-2.5 rounded-lg text-sm font-medium bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B] hover:bg-slate-800 dark:hover:bg-zinc-200 transition-colors">
+                Request Early Access
+              </button>
+              <button onclick="openModal('login')" class="px-5 py-2.5 rounded-lg text-sm font-medium border border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors">
+                Partner Log in
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Minimal Telemetry Visual Preview -->
+          <div class="lg:col-span-5 bg-slate-50 dark:bg-[#0B0B0D] border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-zinc-800 p-8 sm:p-10 flex flex-col justify-center">
+            <div class="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5 shadow-sm">
+              <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800">
+                <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300">EpochGate Preview</span>
+                <span class="text-[11px] font-mono text-amber-600 dark:text-amber-400">STATUS: IN PROGRESS</span>
+              </div>
+              <div class="mt-4 space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="text-slate-500 dark:text-zinc-400">Cluster Utilization</span>
+                    <span class="font-medium text-[#0F172A] dark:text-white tabular-nums">84.2%</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                    <div class="h-full w-[84%] rounded-full bg-blue-600"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="text-slate-500 dark:text-zinc-400">Attributed Epochs</span>
+                    <span class="font-medium text-[#0F172A] dark:text-white tabular-nums">12,480</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                    <div class="h-full w-[68%] rounded-full bg-slate-800 dark:bg-zinc-300"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1.5">
+                    <span class="text-slate-500 dark:text-zinc-400">Idle Waste Flagged</span>
+                    <span class="font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">-18.4%</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                    <div class="h-full w-[32%] rounded-full bg-emerald-500"></div>
+                  </div>
+                </div>
+              </div>
+              <p class="mt-5 text-[11px] text-slate-400 dark:text-zinc-500 font-mono">
+                * Simulated validation telemetry placeholder
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Clean Corporate Footer -->
+  <footer class="border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#09090B]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-sm text-slate-500 dark:text-zinc-400">
+        <span class="font-semibold text-[#0F172A] dark:text-white">6th Draft</span>
+        <span class="hidden sm:inline text-slate-300 dark:text-zinc-700">|</span>
+        <span>&copy; 2026 6th Draft. All rights reserved.</span>
+      </div>
+      <div class="flex items-center gap-6 text-sm text-slate-500 dark:text-zinc-400">
+        <a href="#about" class="hover:text-[#0F172A] dark:hover:text-white transition-colors">About</a>
+        <a href="#epochgate" class="hover:text-[#0F172A] dark:hover:text-white transition-colors">EpochGate</a>
+        <a href="#" onclick="event.preventDefault(); showToast('Privacy policy draft available upon request.');" class="hover:text-[#0F172A] dark:hover:text-white transition-colors">Privacy</a>
+        <a href="#" onclick="event.preventDefault(); openModal('signin');" class="hover:text-[#0F172A] dark:hover:text-white transition-colors">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Auth Modal Overlay (Shared for Sign in, Log in, Admin) -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="modal-animate w-full max-w-md rounded-2xl bg-white dark:bg-[#111113] border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 pt-6 pb-4 flex items-start justify-between border-b border-slate-100 dark:border-zinc-800">
+        <div>
+          <h3 id="modal-title" class="text-lg font-semibold text-[#0F172A] dark:text-white">Sign in</h3>
+          <p id="modal-subtitle" class="mt-1 text-xs text-slate-500 dark:text-zinc-400">Create your 6th Draft workspace account.</p>
+        </div>
+        <button onclick="closeModal()" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Form -->
+      <form id="auth-form" class="p-6 space-y-4">
+        <div id="name-field" class="hidden">
+          <label for="auth-name" class="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5">Full Name</label>
+          <input id="auth-name" type="text" placeholder="Alex Rivera" class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500" />
+        </div>
+
+        <div>
+          <label for="auth-email" class="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5">Work Email</label>
+          <input id="auth-email" type="email" required placeholder="you@company.com" class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500" />
+        </div>
+
+        <div>
+          <label for="auth-password" class="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5">Password</label>
+          <input id="auth-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500" />
+        </div>
+
+        <!-- Inline Note for Admin / SQLite Backend -->
+        <div id="admin-note" class="hidden p-3 rounded-lg bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+          <strong class="text-[#0F172A] dark:text-zinc-200">Backend Note:</strong> This preview simulates auth in-browser. To connect a persistent SQLite database (e.g., <code class="font-mono text-[11px] bg-slate-200/70 dark:bg-zinc-800 px-1 rounded">Turso / libSQL</code> for Vercel serverless compatibility), wire this form to a <code class="font-mono text-[11px] bg-slate-200/70 dark:bg-zinc-800 px-1 rounded">/api/auth</code> endpoint.
+        </div>
+
+        <button id="modal-submit-btn" type="submit" class="w-full py-2.5 rounded-lg text-sm font-medium bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B] hover:bg-slate-800 dark:hover:bg-zinc-200 transition-colors">
+          Continue
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0F172A] dark:bg-white text-white dark:text-[#09090B] text-sm font-medium shadow-lg border border-slate-800 dark:border-zinc-200">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 dark:bg-emerald-600"></span>
+    <span id="toast-message">Success</span>
+  </div>
+
+  <script>
+    // Dark / Light Mode Toggle with localStorage persistence
+    const themeToggle = document.getElementById('theme-toggle');
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('sixth-draft-theme', isDark ? 'dark' : 'light');
+    });
+
+    // Mobile Menu Toggle
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    mobileMenuBtn.addEventListener('click', () => {
+      mobileMenu.classList.toggle('hidden');
+    });
+    function closeMobileMenu() {
+      mobileMenu.classList.add('hidden');
+    }
+
+    // Modal State Management
+    let currentAuthMode = 'signin';
+    const modal = document.getElementById('auth-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalSubtitle = document.getElementById('modal-subtitle');
+    const nameField = document.getElementById('name-field');
+    const adminNote = document.getElementById('admin-note');
+    const submitBtn = document.getElementById('modal-submit-btn');
+    const authForm = document.getElementById('auth-form');
+
+    function openModal(mode) {
+      currentAuthMode = mode;
+      authForm.reset();
+
+      if (mode === 'signin') {
+        modalTitle.textContent = 'Sign in';
+        modalSubtitle.textContent = 'Join the EpochGate validation phase early access.';
+        nameField.classList.remove('hidden');
+        adminNote.classList.add('hidden');
+        submitBtn.textContent = 'Sign in';
+      } else if (mode === 'login') {
+        modalTitle.textContent = 'Log in';
+        modalSubtitle.textContent = 'Access your existing 6th Draft account.';
+        nameField.classList.add('hidden');
+        adminNote.classList.add('hidden');
+        submitBtn.textContent = 'Log in';
+      } else if (mode === 'admin') {
+        modalTitle.textContent = 'Admin Login';
+        modalSubtitle.textContent = 'Founder & administrator console for 6th Draft.';
+        nameField.classList.add('hidden');
+        adminNote.classList.remove('hidden');
+        submitBtn.textContent = 'Authenticate as Admin';
+      }
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // Close modal when clicking backdrop or pressing Escape
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+    });
+
+    // Simulate Auth Submission & Session Badge
+    const sessionBadge = document.getElementById('session-badge');
+    const sessionLabel = document.getElementById('session-label');
+
+    authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const roleLabel = currentAuthMode === 'admin' ? 'Admin' : email.split('@')[0];
+
+      sessionLabel.textContent = roleLabel;
+      sessionBadge.classList.remove('hidden');
+      sessionBadge.classList.add('flex');
+
+      closeModal();
+      const msg = currentAuthMode === 'admin'
+        ? 'Admin session simulated (demo mode).'
+        : `Welcome, ${roleLabel}! (Simulated session)`;
+      showToast(msg);
+    });
+
+    function logoutSession() {
+      sessionBadge.classList.add('hidden');
+      sessionBadge.classList.remove('flex');
+      showToast('Signed out.');
+    }
+
+    // Toast Notification Helper
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toast-message');
+      toastMessage.textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
